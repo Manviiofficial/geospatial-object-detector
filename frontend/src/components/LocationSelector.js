@@ -50,7 +50,7 @@ function LocationSelector({ initialLocation, onSelect, onClose }) {
     setSearchResults([]);
 
     try {
-      const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&countrycodes=in`;
+      const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=10`;
       const res = await fetch(url, {
         headers: {
           'Accept': 'application/json',

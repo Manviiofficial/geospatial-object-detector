@@ -29,7 +29,8 @@
   background: rgba(255, 255, 255, 0.28);
   transform: translateY(-1px);
 }
-.toolbar button.active {
+.toolbar button.active,
+.toolbar button.active-tool {
   background: rgba(255, 255, 255, 0.35);
   box-shadow: inset 0 0 0 2px rgba(16, 185, 129, 0.5);
 }
@@ -175,8 +176,26 @@
   font-size: 0.95rem;
 }
 
-.location-count {
-  color: #334155;
+.object-info-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+
+.object-info-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: top;
+}
+
+.object-info-table tr:last-child td {
+  border-bottom: none;
+}
+
+.object-info-table td:first-child {
+  color: #475569;
+  font-weight: 700;
+  width: 38%;
 }
 
 .location-controls {
@@ -194,6 +213,24 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.location-picker-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(15, 23, 42, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.location-picker-modal {
+  width: min(920px, 100%);
+  max-height: min(90vh, 840px);
+  overflow: auto;
+  padding: 12px;
 }
 
 .location-search-box {
@@ -256,6 +293,20 @@
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid #d1d5db;
+}
+
+.point-label-icon {
+  pointer-events: none;
+}
+
+.point-label {
+  background: rgba(37, 99, 235, 0.95);
+  color: #fff;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 .location-selector-actions {
