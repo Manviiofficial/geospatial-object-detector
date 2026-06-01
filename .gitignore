@@ -1,0 +1,15 @@
+# Environment variables - never push these
+.env
+.env.local
+.env.development
+.env.production
+
+# Dependencies
+node_modules/
+
+# Build folder
+frontend/build/
+
+# OS files
+.DS_Store
+Thumbs.db
