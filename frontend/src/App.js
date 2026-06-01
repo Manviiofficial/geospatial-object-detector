@@ -4,49 +4,11 @@ import './App.css';
 import NotesPanel from './components/NotesPanel';
 import ObjectsList from './components/ObjectsList';
 import LocationSelector from './components/LocationSelector';
+import GeoapifyMap from './components/GeoapifyMap';
 import axios from 'axios';
-import {
-  MapContainer,
-  TileLayer,
-  Marker,
-  Popup,
-  Polygon,
-  Circle,
-  Polyline,
-  useMap,
-  useMapEvents,
-} from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
 
 const DEFAULT_CENTER = { lat: 22.0, lng: 82.0 };
 const DEFAULT_ZOOM = 5;
-
-const MapClickHandler = ({ onMapClick }) => {
-  useMapEvents({
-    click(e) {
-      onMapClick(e.latlng);
-    },
-  });
-  return null;
-};
-
-const MapViewUpdater = ({ center, zoom }) => {
-  const map = useMap();
-  useEffect(() => {
-    map.setView(center, zoom);
-  }, [center, zoom, map]);
-  return null;
-};
 
 const toPointsWithLabels = (geometry) =>
   geometry.map((pt, idx) => ({ lat: pt.lat, lng: pt.lon, label: `P${idx + 1}` }));
@@ -241,7 +203,7 @@ const selectFeatureElement = (elements, clickPoint) => {
   if (insideCandidates.length > 0) {
     insideCandidates.sort((a, b) => {
       if (a.priority !== b.priority) return b.priority - a.priority;
-      return a.area - b.area;
+      return b.area - a.area;
     });
     return insideCandidates[0].element;
   }
@@ -297,7 +259,7 @@ const buildOverpassQuery = (lat, lng) =>
     node["historic"](around:300,${lat},${lng});
     way["historic"](around:300,${lat},${lng});
     relation["historic"](around:300,${lat},${lng});
-  );out geom;`;
+  );out geom qt;`;
 
 const pointToSegmentDistanceMeters = (point, a, b) => {
   const latFactor = 111132.92 - 559.82 * Math.cos(2 * toRadians(point.lat)) + 1.175 * Math.cos(4 * toRadians(point.lat));
@@ -357,7 +319,9 @@ const isNumericId = (value) => String(value).match(/^\d+$/);
 
 const reverseGeocode = async (lat, lng) => {
   try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`;
+    const apiKey = process.env.REACT_APP_GEOAPIFY_KEY;
+    if (!apiKey) return null;
+    const url = `https://api.geoapify.com/v1/geocode/reverse?lat=${lat}&lon=${lng}&apiKey=${apiKey}`;
     const response = await fetch(url, {
       headers: {
         Accept: 'application/json',
@@ -365,7 +329,8 @@ const reverseGeocode = async (lat, lng) => {
     });
     if (!response.ok) return null;
     const data = await response.json();
-    return data.display_name || data.name || null;
+    const feature = data.features?.[0];
+    return feature?.properties?.formatted || feature?.properties?.name || null;
   } catch (error) {
     console.error('Reverse geocode error', error);
     return null;
@@ -428,13 +393,6 @@ function App() {
       : getPolygonCentroid(validSelectedObjectPoints);
     return center && isValidLatLngPoint(center) ? center : null;
   }, [selectedObject, validSelectedObjectPoints]);
-
-  const dragHandleIcon = L.divIcon({
-    className: 'drag-handle-icon',
-    html: `<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:600;white-space:nowrap;">Drag</div>`,
-    iconSize: [48, 24],
-    iconAnchor: [24, 12],
-  });
 
   const normalizeBackendObject = (obj) => {
     const normalized = { ...obj };
@@ -781,72 +739,19 @@ function App() {
           <div className="panel card" style={{ padding: 0, height: '100%' }}>
             <div className="panel-header">Map View</div>
             <div style={{ height: '680px', width: '100%' }}>
-              <MapContainer center={mapCenter} zoom={mapZoom} scrollWheelZoom style={{ width: '100%', height: '100%' }}>
-                <MapViewUpdater center={mapCenter} zoom={mapZoom} />
-                <TileLayer
-                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
-                <MapClickHandler onMapClick={onMapClick} />
-                {selectedLocation && (
-                  <Marker position={[selectedLocation.lat, selectedLocation.lng]}>
-                    <Popup>Selected location</Popup>
-                  </Marker>
-                )}
-                {selectedObject && selectedObject.type !== 'circle' && validSelectedObjectPoints.length > 0 && (
-                  <Polygon
-                    positions={validSelectedObjectPoints.map((point) => [point.lat, point.lng])}
-                    pathOptions={{ color: '#2563eb', weight: 3, opacity: 0.85 }}
-                  />
-                )}
-                {selectedObject && selectedObject.type === 'circle' && selectedObject.center && (
-                  <Circle
-                    center={[selectedObject.center.lat, selectedObject.center.lng]}
-                    radius={selectedObject.radius || 10}
-                    pathOptions={{ color: '#16a34a', weight: 3, opacity: 0.8, fillOpacity: 0.15 }}
-                  />
-                )}
-                {validSelectedObjectPoints.map((point) => (
-                  <Marker
-                    key={point.label}
-                    position={[point.lat, point.lng]}
-                    icon={L.divIcon({
-                      className: 'point-label-icon',
-                      html: `<div class="point-label">${point.label}</div>`,
-                      iconSize: [34, 24],
-                      iconAnchor: [17, 12],
-                    })}
-                  >
-                    <Popup>
-                      {point.label}: {formatNumber(point.lat, 6)}, {formatNumber(point.lng, 6)}
-                    </Popup>
-                  </Marker>
-                ))}
-                {shapeMovable && selectedObjectCenter && (
-                  <Marker
-                    position={[selectedObjectCenter.lat, selectedObjectCenter.lng]}
-                    draggable
-                    icon={dragHandleIcon}
-                    eventHandlers={{
-                      dragstart: handleSelectedShapeDragStart,
-                      dragend: handleSelectedShapeDragEnd,
-                    }}
-                  >
-                    <Popup>Drag this handle to move the selected shape.</Popup>
-                  </Marker>
-                )}
-                {measurePoints.map((point, index) => (
-                  <Marker key={`measure-${index}`} position={[point.lat, point.lng]}>
-                    <Popup>{`Distance point ${index + 1}`}</Popup>
-                  </Marker>
-                ))}
-                {measurePoints.length === 2 && (
-                  <Polyline
-                    positions={measurePoints.map((point) => [point.lat, point.lng])}
-                    pathOptions={{ color: '#ef4444', weight: 3, dashArray: '6 8' }}
-                  />
-                )}
-              </MapContainer>
+              <GeoapifyMap
+                center={mapCenter}
+                zoom={mapZoom}
+                onMapClick={onMapClick}
+                selectedLocation={selectedLocation}
+                selectedObject={selectedObject}
+                validSelectedObjectPoints={validSelectedObjectPoints}
+                selectedObjectCenter={selectedObjectCenter}
+                shapeMovable={shapeMovable}
+                onShapeDragStart={handleSelectedShapeDragStart}
+                onShapeDragEnd={handleSelectedShapeDragEnd}
+                measurePoints={measurePoints}
+              />
             </div>
           </div>
         </div>
